@@ -1,1 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linux Package Lab</title>
+<meta name="claude:search" content="An interactive lesson on Linux package management. Learners watch animated install and removal flows, practise apt, yum and dnf commands in a simulated terminal, compare tools and take short quizzes. Dark developer-dashboard style.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101522;--card:#192033;--line:#2d3852;--tx:#e6ebf5;--mut:#98a4bd;--deb:#ff7a90;--rpm:#62c8ff;--ok:#77e0a6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 Sora,system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:16px}h1{font-size:clamp(26px,5vw,40px);margin:12px 0}h2{margin:20px 0 8px}
+nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:2}
+button{font:inherit;font-size:13px;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button:hover,button.on{border-color:var(--ok);color:var(--ok)}button:focus-visible{outline:2px solid var(--ok)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.c b{display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}
+.n{padding:8px 12px;border:1px solid var(--line);border-radius:8px;transition:.4s;opacity:.55}.n.on{opacity:1;border-color:var(--ok);background:#1d3b36;transform:translateY(-3px)}
+.n.off{opacity:.3;text-decoration:line-through}
+pre,code{font-family:'JetBrains Mono',monospace;font-size:12.5px}pre{background:#080b13;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-word;min-height:44px}
+input{flex:1;min-width:0;background:#080b13;color:var(--ok);border:1px solid var(--line);border-radius:8px;padding:9px;font-family:'JetBrains Mono',monospace}
+table{border-collapse:collapse;width:100%;min-width:520px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left}tr[data-i]{cursor:pointer}tr:hover{background:var(--card)}.x{overflow-x:auto}
+.deb{color:var(--deb)}.rpm{color:var(--rpm)}.mut{color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>Linux Package Lab</h1><div class="mut" id="prog"></div>
+<nav id="nav"></nav><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s),S=s=>s.split(';');
+const cards=a=>'<div class="g">'+a.map(([h,t])=>`<div class="c"><b>${h}</b>${t}</div>`).join('')+'</div>';
+const flow=(id,a)=>`<div class="row" id="${id}">${a.map(x=>`<span class="n">${x}</span>`).join('')}</div>`;
+
+/* command | purpose | output */
+const A=[
+['cat /etc/apt/sources.list','Show the main repository list','deb http://archive.ubuntu.com/ubuntu jammy main restricted\ndeb http://archive.ubuntu.com/ubuntu jammy-updates main restricted\ndeb http://archive.ubuntu.com/ubuntu jammy-security main restricted'],
+['ls /etc/apt/sources.list.d/','Show extra repositories (such as PPAs)','google-chrome.list\ndocker.list'],
+['sudo apt update','Refresh the package index. Installs nothing.','Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease\nGet:2 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [119 kB]\nGet:3 http://archive.ubuntu.com/ubuntu jammy-security InRelease [110 kB]\nFetched 229 kB in 2s (114 kB/s)\nReading package lists... Done\n15 packages can be upgraded. Run \'apt list --upgradable\' to see them.'],
+['apt list --upgradable','List packages with newer versions','Listing... Done\nfirefox/jammy-updates 115.0.2+build1-0ubuntu0.22.04.1 amd64 [upgradable from: 114.0+build2-0ubuntu0.22.04.1]\nlibcurl4/jammy-updates 7.81.0-1ubuntu1.16 amd64 [upgradable from: 7.81.0-1ubuntu1.15]'],
+['sudo apt upgrade','Upgrade installed packages. Never removes any.','The following packages will be upgraded:\n  firefox libcurl4 libcurl3-gnutls\n3 upgraded, 0 newly installed, 0 to remove, 0 not upgraded.\nNeed to get 62.3 MB of archives.\nDo you want to continue? [Y/n] y\n...\nSetting up firefox (115.0.2+build1-0ubuntu0.22.04.1) ...'],
+['sudo apt install --only-upgrade firefox','--only-upgrade: update one package, never install it fresh','Reading package lists... Done\nfirefox is already the newest version (115.0.2+build1-0ubuntu0.22.04.1).'],
+['sudo apt full-upgrade','Upgrade, removing packages if required (was dist-upgrade)','The following packages will be REMOVED:\n  old-kernel-package\nThe following packages will be upgraded:\n  linux-image-generic\n1 upgraded, 0 newly installed, 1 to remove, 0 not upgraded.'],
+['sudo apt install curl','Install a package and its dependencies','The following NEW packages will be installed:\n  curl\n0 upgraded, 1 newly installed, 0 to remove, 4 not upgraded.\nNeed to get 194 kB of archives.\n...\nUnpacking curl (7.81.0-1ubuntu1.15) ...\nSetting up curl (7.81.0-1ubuntu1.15) ...'],
+['curl --version','Verify the installation','curl 7.81.0 (x86_64-pc-linux-gnu) libcurl/7.81.0 OpenSSL/3.0.2 zlib/1.2.11'],
+['sudo apt install git vim htop','Install several packages at once','The following NEW packages will be installed:\n  git htop vim\nNeed to get 5,102 kB of archives.\n...\nSetting up git (1:2.34.1-1ubuntu1.10) ...\nSetting up htop (3.0.5-7build2) ...\nSetting up vim (2:8.2.3995-1ubuntu2.15) ...'],
+['apt list -a nginx','-a: show all available versions','nginx/jammy 1.18.0-6ubuntu14.4 all\nnginx/jammy 1.18.0-6ubuntu14 all'],
+['sudo apt install nginx=1.18.0-6ubuntu14.4','package=version: install that exact version','The following NEW packages will be installed:\n  nginx\nSetting up nginx (1.18.0-6ubuntu14.4) ...'],
+['apt search "text editor"','Search by keyword','nano/jammy 6.2-1 amd64\n  small, friendly text editor inspired by Pico\n\nvim/jammy 2:8.2.3995-1ubuntu2.15 amd64\n  Vi IMproved - enhanced vi editor'],
+['apt show curl','Show package details','Package: curl\nVersion: 7.81.0-1ubuntu1.15\nSection: web\nInstalled-Size: 424 kB\nDepends: libc6, libcurl4\nHomepage: https://curl.se\nDescription: command line tool for transferring data with URL syntax'],
+['sudo apt remove htop','Remove the program, keep its config files','The following packages will be REMOVED:\n  htop\n0 upgraded, 0 newly installed, 1 to remove, 4 not upgraded.\nRemoving htop (3.0.5-7build2) ...'],
+['sudo apt purge htop','Remove the program and its system config files. * marks a purge.','The following packages will be REMOVED:\n  htop*\n0 upgraded, 0 newly installed, 1 to remove, 4 not upgraded.\nPurging configuration files for htop (3.0.5-7build2) ...'],
+['sudo apt autoremove','Remove dependencies nothing needs now','The following packages will be REMOVED:\n  libncurses-dev\nAfter this operation, 1,232 kB disk space will be freed.\nRemoving libncurses-dev (6.3-2) ...'],
+['sudo apt clean','Delete cached .deb files in /var/cache/apt/archives','(no output)'],
+['apt list --installed | grep curl','List installed packages, filtered to curl','curl/jammy-updates,now 7.81.0-1ubuntu1.15 amd64 [installed]']];
+const Y=[
+['ls /etc/yum.repos.d/','Show repository files','CentOS-Base.repo\nCentOS-Updates.repo\nepel.repo'],
+['cat /etc/yum.repos.d/CentOS-Base.repo','Read one repository file','[base]\nname=CentOS-$releasever - Base\nbaseurl=http://mirror.centos.org/centos/$releasever/os/x86_64/\ngpgcheck=1\nenabled=1'],
+['sudo yum check-update','List available updates','curl.x86_64        7.61.1-25.el8_6.3    updates\nopenssl.x86_64     1.1.1k-9.el8_6       updates'],
+['sudo yum update','Update all installed packages','Resolving Dependencies\nUpdating: curl x86_64 7.61.1-25.el8_6.3 updates 280 k\nUpgrade  1 Package\nIs this ok [y/d/N]: y\n...\nComplete!'],
+['sudo yum install wget','Install a package','Installing: wget x86_64 1.19.5-10.el8 base 716 k\nTotal download size: 716 k\nIs this ok [y/d/N]: y\n...\nInstalled:\n  wget.x86_64 0:1.19.5-10.el8\nComplete!'],
+['wget --version','Verify the installation','GNU Wget 1.19.5 built on linux-gnu.'],
+['sudo yum install git vim htop','Install several packages','Install  3 Packages\nTotal download size: 9.5 M\nIs this ok [y/d/N]: y\n...\nInstalled:\n  git.x86_64 0:2.31.1-2.el8  vim-enhanced.x86_64 2:8.0.1763-19.el8  htop.x86_64 0:2.2.0-3.el8\nComplete!'],
+['sudo yum install -y wget','-y: answer yes automatically (for scripts)','(as a normal install, without the "Is this ok" prompt)'],
+['yum search "text editor"','Search by keyword','===== N/S matched: text editor =====\nnano.x86_64 : A small text editor\nvim-enhanced.x86_64 : A version of the VIM editor'],
+['yum info wget','Show package details','Installed Packages\nName         : wget\nVersion      : 1.19.5\nRelease      : 10.el8\nArchitecture : x86_64\nSize         : 2.0 M\nRepository   : @System\nSummary      : A utility for retrieving files using the HTTP or FTP protocols'],
+['sudo yum remove htop','Remove a package','Removing: htop x86_64 2.2.0-3.el8 @base 467 k\nIs this ok [y/N]: y\nErasing    : htop-2.2.0-3.el8.x86_64\nComplete!'],
+['sudo yum autoremove','Remove unused dependencies','Removed:\n  ncurses-devel.x86_64\nComplete!'],
+['sudo yum clean all','Clear cached data','Cleaning repos: base extras updates\nCleaning up list of fastest mirrors'],
+['yum list installed | grep wget','List installed packages, filtered','wget.x86_64        1.19.5-10.el8        @base']];
+const W=[
+['sudo apt update','Refresh the index first','Fetched 229 kB in 2s\nReading package lists... Done\n12 packages can be upgraded.'],
+['sudo apt upgrade -y','Apply security patches','12 upgraded, 0 newly installed, 0 to remove, 0 not upgraded.'],
+['sudo apt install -y git curl nginx nodejs npm','Install project tools','Setting up git ...\nSetting up curl ...\nSetting up nginx ...\nSetting up nodejs ...\nSetting up npm ...'],
+['git --version && node --version && nginx -v','Verify','git version 2.34.1\nv18.16.0\nnginx version: nginx/1.18.0'],
+['sudo apt purge -y nginx\nsudo apt autoremove -y','Remove what you no longer need','Purging configuration files for nginx ...\nRemoving nginx-common ...\n0 upgraded, 0 newly installed, 1 to remove'],
+['sudo apt clean','Free disk space','(no output)']];
+
+/* question, right answer, wrong, wrong */
+const M=[
+['Basics',()=>'<h2>A package is a ready-to-install kit</h2>'+cards([['📦 Program files','The binaries that run.'],['⚙️ Config files','Settings.'],['📖 Documentation','Man pages and READMEs.'],['🔗 Dependency metadata','Other software it needs.'],['📜 Scripts','Run during install and removal.']])+'<h2>The package manager does the chores</h2><p>Like an app store: it installs, updates, removes, resolves dependencies and tracks what is installed.</p>'+cards([['Without one','Find source → compile → hunt dependencies → update by hand.'],['With one','<code>sudo apt install curl</code>']])+'<h2>Two families, two levels</h2>'+cards([['<span class="deb">Debian / Ubuntu · .deb</span>','Low level: <code>dpkg</code><br>High level: <code>apt</code>'],['<span class="rpm">Red Hat / CentOS / Fedora · .rpm</span>','Low level: <code>rpm</code><br>High level: <code>yum</code> / <code>dnf</code>']])+'<p>Low-level tools install a package file but don’t fetch dependencies. High-level tools do, so start with those.</p>',
+['Which tool fetches dependencies for you?','apt','dpkg','rpm']],
+['Repositories',()=>'<h2>Repository explorer</h2><p>A repository is a server holding indexed, signed packages. Tap a part of this line.</p><div class="row">'+[['deb','Binary packages. Source repositories use deb-src.'],['http://archive.ubuntu.com/ubuntu','The server address.'],['jammy','Release codename: Ubuntu 22.04, Jammy Jellyfish.'],['main restricted','Components: open-source and restricted/proprietary software.']].map(p=>`<button onclick="$('#rx').textContent='${p[1]}'">${p[0]}</button>`).join('')+'</div><div class="c" id="rx">Choose a part.</div>'+cards([['<span class="deb">APT files</span>','<code>/etc/apt/sources.list</code><br><code>/etc/apt/sources.list.d/</code><br><span class="mut">Ubuntu 24.04 and later use sources.list.d/ubuntu.sources by default.</span>'],['<span class="rpm">YUM/DNF files</span>','<code>/etc/yum.repos.d/*.repo</code><br><code>baseurl</code>: server. <code>gpgcheck=1</code>: verify signatures. <code>enabled=1</code>: in use.'],['Why it matters','Verified software, automatic dependencies, one-command updates.']])+'<p class="mut">The CentOS mirror in your notes is historical: mirror.centos.org has been retired.</p>',
+['What does gpgcheck=1 do?','Verifies package signatures','Upgrades packages','Disables the repo']],
+['Install',()=>'<h2>Install lifecycle</h2>'+flow('f',S('💻 You run install;🔎 Contact repos;🧩 Check dependencies;⬇️ Download;🔏 Verify signature;📂 Install files;🗂️ Register'))+'<button onclick="play(\'f\',\'fx\',0)">Play animation</button><div class="c" id="fx">Press play.</div><h2>Dependency map for curl</h2><p><code>apt show curl</code> lists <code>libc6</code> and <code>libcurl4</code>. In this example, libc6 is already present and libcurl4 is missing.</p>'+flow('d',['curl (requested)','libc6 ✔ present','libcurl4 ⬇ fetched'])+'<button onclick="play(\'d\',\'dx\',1)">Resolve dependencies</button><div class="c" id="dx">Press resolve.</div>',
+['What happens just before files are installed?','Signature verification','Autoremove','Purge']],
+['Change',()=>'<h2>See what each command changes</h2><p>Highlighted items are on the system. Run the buttons in order.</p>'+flow('st',['New package index','htop program','Config files','Dependency','Newer version','Download cache'])+'<div class="row">'+Object.keys(ops).map(k=>`<button onclick="op('${k}')">${k}</button>`).join('')+'</div><div class="c" id="sx">Start with update.</div><p><b>update</b> only refreshes the list. You also need <b>upgrade</b> to get new versions.</p>',
+['After only apt update, is your software newer?','No','Yes','Only the kernel']],
+['Terminal',()=>'<h2>Command playground</h2><p class="mut">Simulated: nothing runs on your computer. Outputs are shortened examples.</p><div class="row"><button onclick="pick(A)" class="deb">apt</button><button onclick="pick(Y)">yum</button><button onclick="pick(Y,1)">dnf</button></div><div class="row" id="list"></div><div class="row"><input id="in" aria-label="Command" placeholder="Type a command, press Enter"><button onclick="run($(\'#in\').value)">Run</button></div><div class="c" id="why">Pick or type a command.</div><pre id="out">$ </pre>',
+['Which command removes config files too?','sudo apt purge htop','sudo apt remove htop','sudo apt clean']],
+['Compare',()=>'<h2>APT vs YUM</h2><p>Tap a task to compare both outputs.</p><div class="x"><table><tr><th>Task</th><th class="deb">apt</th><th class="rpm">yum</th></tr>'+C.map((r,i)=>`<tr data-i="${i}" tabindex="0" onclick="cmp(${i})" onkeydown="if(event.key=='Enter')cmp(${i})"><td>${r[0]}</td><td><code>${r[1]}</code></td><td><code>${r[2]}</code></td></tr>`).join('')+'</table></div><div class="g"><pre id="l"></pre><pre id="r"></pre></div><p class="mut">dnf replaces yum on Fedora and RHEL 8+, with nearly the same syntax. yum has no purge: <code>rpm -e</code> doesn’t wipe all config either, so check for leftover files by hand.</p>',
+['yum’s counterpart to apt show is…','yum info','yum show','yum search']],
+['Workflow',()=>'<h2>Prepare an Ubuntu web server</h2><div class="row">'+W.map((w,i)=>`<button onclick="step(${i})">${i+1}. ${w[1]}</button>`).join('')+'</div><pre id="wo">Start at step 1.</pre>',
+['What should you run first on a new server?','sudo apt update','sudo apt purge','sudo apt clean']]];
+
+const C=[['Refresh / check','sudo apt update','sudo yum check-update'],['Upgrade all','sudo apt upgrade','sudo yum update'],['Install','sudo apt install pkg','sudo yum install pkg'],['Remove','sudo apt remove pkg','sudo yum remove pkg'],['Purge config','sudo apt purge pkg','manual cleanup'],['Unused deps','sudo apt autoremove','sudo yum autoremove'],['Search','apt search keyword','yum search keyword'],['Details','apt show pkg','yum info pkg'],['List installed','apt list --installed','yum list installed'],['Clean cache','sudo apt clean','sudo yum clean all']];
+const pairs=[['apt update','check-update'],['apt upgrade','yum update'],['install curl','install wget'],['remove htop','remove htop'],['purge',null],['autoremove','autoremove'],['search','search'],['show curl','info wget'],['--installed','list installed'],['apt clean','clean all']];
+function cmp(i){[[A,'#l',0],[Y,'#r',1]].forEach(([d,e,j])=>{const c=d.find(x=>pairs[i][j]&&x[0].includes(pairs[i][j]));$(e).textContent=c?'$ '+c[0]+'\n'+c[2]:'No yum purge command.'})}
+
+const F=S('You ask for a package.;The manager reads the configured repositories.;It confirms the package and dependencies exist.;Package files are downloaded.;Signatures are checked for safety.;Files go to the correct system locations.;The installed-package database is updated.');
+const D=['curl needs two libraries.','libc6 is already installed, so it is skipped.','libcurl4 is added to the download list automatically.'];
+let timer;
+function play(id,box,dep){clearInterval(timer);const n=[...document.querySelectorAll('#'+id+' .n')];let i=0;n.forEach(x=>x.classList.remove('on'));const go=()=>{if(i>=n.length)return clearInterval(timer);n[i].classList.add('on');$('#'+box).textContent=(dep?D:F)[i];i++};go();timer=setInterval(go,1100)}
+
+/* state slots: 0 index,1 program,2 config,3 dependency,4 newer,5 cache */
+let st=[0,0,0,0,0,0];
+const ops={update:['The index is fresh. Nothing was installed.',{0:1}],install:['Program, config and dependency are added; the download is cached.',{1:1,2:1,3:1,5:1}],upgrade:['The installed program is now the newer version.',{4:1}],remove:['Program gone, config kept.',{1:0,4:0}],purge:['Program and config gone.',{1:0,2:0,4:0}],autoremove:['The unused dependency is removed.',{3:0}],clean:['Cached downloads are deleted.',{5:0}]};
+function op(k){let m=ops[k][0];if(k=='upgrade'&&!(st[0]&&st[1]))m='Needs a fresh index and an installed program first.';else if(k=='autoremove'&&st[1])m='The dependency is still in use, so it stays.';else Object.entries(ops[k][1]).forEach(([i,v])=>st[i]=v);$('#sx').textContent=m;paint()}
+function paint(){document.querySelectorAll('#st .n').forEach((e,i)=>e.classList.toggle('on',!!st[i]))}
+
+let cur=A,dnf=0;
+const nm=s=>dnf?s.replace(/yum(?!\.repos)/g,'dnf'):s;
+function pick(d,f){cur=d;dnf=f||0;const l=$('#list');l.innerHTML='';d.forEach(c=>{const b=document.createElement('button');b.textContent=nm(c[0]);b.onclick=()=>run(b.textContent);l.append(b)});$('#why').textContent=dnf?'dnf uses nearly the same commands. Output here is the yum-style example from your notes.':'Pick or type a command.'}
+function run(v){v=v.trim();const c=[...A,...Y].find(x=>x[0]==v||x[0].replace(/yum(?!\.repos)/g,'dnf')==v);$('#in').value=v;$('#why').textContent=c?c[1]:'Not in this lab. Choose a command from the buttons.';$('#out').textContent='$ '+v+'\n'+(c?c[2]:'')}
+function step(i){$('#wo').textContent=W.slice(0,i+1).map(w=>'$ '+w[0]+'\n'+w[2]).join('\n\n');$('#wo').scrollIntoView({block:'nearest'})}
+
+const done=new Set();
+function show(i){clearInterval(timer);const [,html,q]=M[i];$('#view').innerHTML=html()+'<h2>Knowledge check</h2><div class="c"><b>'+q[0]+'</b><div class="row" id="q"></div><div id="qx"></div></div>'+(i<M.length-1?`<div class="row"><button onclick="show(${i+1});scrollTo(0,0)">Next: ${M[i+1][0]}</button></div>`:'');
+[1,2,3].sort(()=>Math.random()-.5).forEach(n=>{const b=document.createElement('button');b.textContent=q[n];b.onclick=()=>{if(n==1){done.add(i);count()}$('#qx').textContent=n==1?'✅ Correct!':'Not quite. Try again.'};$('#q').append(b)});
+document.querySelectorAll('#nav button').forEach((b,j)=>b.classList.toggle('on',i==j));
+if(M[i][0]=='Terminal'){pick(A);$('#in').onkeydown=e=>{if(e.key=='Enter')run(e.target.value)}}
+if(M[i][0]=='Change')paint()}
+function count(){$('#prog').textContent=done.size+' of '+M.length+' knowledge checks passed'}
+M.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m[0];b.onclick=()=>show(i);$('#nav').append(b)});count();show(0);
+</script></body></html>
 
